@@ -1,5 +1,4 @@
 #include "electronics.h"
-#include <stdexcept>
 
 int main() {
     double f;
@@ -7,24 +6,28 @@ int main() {
     Capacitor c;
     Inductor l;
 
-    std::cout << "Введите частоту:\n";
-    if (!(std::cin >> f))
-        return 1;
+    std::cout << "Введите частоту (Гц): ";
 
-    try {
-        Component::setFrequency(f);
-    } catch (const std::invalid_argument& e) {
-        std::cout << e.what() << '\n';
+    if (!(std::cin >> f) || !Component::setFrequency(f)) {
+        std::cout << "Некорректная частота\n";
         return 1;
     }
 
-    std::cout << "Введите компоненты:\n"
-              << "Resistor: R tol metric\n"
-              << "Capacitor: C polar metric\n"
-              << "Inductor: L air_core metric\n";
+    std::cout << "Введите сопротивление (Ом) и допуск (%): ";
+    if (!(std::cin >> r)) {
+        std::cout << "Ошибка ввода резистора\n";
+        return 1;
+    }
 
-    if (!(std::cin >> r >> c >> l)) {
-        std::cout << "Ошибка ввода\n";
+    std::cout << "Введите ёмкость (Ф) и полярность (0/1): ";
+    if (!(std::cin >> c)) {
+        std::cout << "Ошибка ввода конденсатора\n";
+        return 1;
+    }
+
+    std::cout << "Введите индуктивность (Гн) и воздушный сердечник (0/1): ";
+    if (!(std::cin >> l)) {
+        std::cout << "Ошибка ввода катушки\n";
         return 1;
     }
 
@@ -34,19 +37,27 @@ int main() {
     collection.add(c);
     collection.add(l);
 
+    std::cout << "\nРезультаты:\n";
+
     for (int i = 0; i < collection.getSize(); i++) {
         const Component* p = collection[i];
 
-        std::cout << *p << '\n';
+        if (const Resistor* r = dynamic_cast<const Resistor*>(p)) {
+            std::cout << "Резистор: " << *r << '\n';
+            std::cout << "Допуск: " << r->tolerance() << "%\n";
+        }
 
-        if (const Resistor* r = dynamic_cast<const Resistor*>(p))
-            std::cout << "Допуск: " << r->tolerance() << '\n';
-
-        if (const Capacitor* c = dynamic_cast<const Capacitor*>(p))
+        if (const Capacitor* c = dynamic_cast<const Capacitor*>(p)) {
+            std::cout << "Конденсатор: " << *c << '\n';
             std::cout << "Электролитический: " << c->isElectrolytic() << '\n';
+        }
 
-        if (const Inductor* l = dynamic_cast<const Inductor*>(p))
+        if (const Inductor* l = dynamic_cast<const Inductor*>(p)) {
+            std::cout << "Катушка: " << *l << '\n';
             std::cout << "Воздушный сердечник: " << l->isAirCore() << '\n';
+        }
+
+        std::cout << "Метрика: " << p->metric() << " Ом\n\n";
     }
 
     std::cout << "Сумма метрик: " << collection.totalMetric() << '\n';

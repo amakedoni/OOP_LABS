@@ -1,7 +1,6 @@
 #include "electronics.h"
 #include <gtest/gtest.h>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 
 TEST(ComponentTest, Metrics) {
@@ -59,6 +58,8 @@ TEST(ComponentTest, Collection) {
 }
 
 TEST(ComponentTest, Streams) {
+    Component::setFrequency(1000);
+
     Resistor r(100, 5), r2;
     Capacitor c(1e-6, true), c2;
     Inductor l(0.01, true), l2;
@@ -66,11 +67,6 @@ TEST(ComponentTest, Streams) {
     std::stringstream s;
 
     s << r << '\n' << c << '\n' << l;
-
-    EXPECT_NE(s.str().find("Resistor: 100 5 100"), std::string::npos);
-    EXPECT_NE(s.str().find("Capacitor:"), std::string::npos);
-    EXPECT_NE(s.str().find("Inductor:"), std::string::npos);
-
     s >> r2 >> c2 >> l2;
 
     ASSERT_FALSE(s.fail());
@@ -78,6 +74,10 @@ TEST(ComponentTest, Streams) {
     EXPECT_TRUE(r == r2);
     EXPECT_TRUE(c == c2);
     EXPECT_TRUE(l == l2);
+
+    EXPECT_DOUBLE_EQ(r2.tolerance(), 5);
+    EXPECT_TRUE(c2.isElectrolytic());
+    EXPECT_TRUE(l2.isAirCore());
 }
 
 TEST(ComponentTest, Equality) {
@@ -91,13 +91,18 @@ TEST(ComponentTest, Conversion) {
 }
 
 TEST(ComponentTest, Boundaries) {
+    Component::setFrequency(1000);
+
     EXPECT_DOUBLE_EQ(Resistor(0, 0).metric(), 0);
     EXPECT_DOUBLE_EQ(Inductor(0).metric(), 0);
 
-    EXPECT_THROW(Resistor(-1, 5), std::invalid_argument);
-    EXPECT_THROW(Capacitor(0), std::invalid_argument);
-    EXPECT_THROW(Inductor(-1), std::invalid_argument);
-    EXPECT_THROW(Component::setFrequency(0), std::invalid_argument);
+    EXPECT_DOUBLE_EQ(Resistor(-1, 5).metric(), 0);
+    EXPECT_DOUBLE_EQ(Resistor(100, -5).tolerance(), 0);
+    EXPECT_DOUBLE_EQ(Capacitor(0).metric(), Capacitor(1).metric());
+    EXPECT_DOUBLE_EQ(Inductor(-1).metric(), 0);
+
+    EXPECT_FALSE(Component::setFrequency(0));
+    EXPECT_FALSE(Component::setFrequency(-100));
 
     ComponentCollection a;
 
@@ -108,11 +113,21 @@ TEST(ComponentTest, Boundaries) {
 
 TEST(ComponentTest, InvalidInput) {
     Resistor r(100, 5);
-    std::stringstream s("Resistor: -1 5 0");
+    Capacitor c;
+    Inductor l;
 
-    s >> r;
+    std::stringstream s1("-1 5");
+    std::stringstream s2("0 1");
+    std::stringstream s3("0.01 2");
 
-    EXPECT_TRUE(s.fail());
+    s1 >> r;
+    s2 >> c;
+    s3 >> l;
+
+    EXPECT_TRUE(s1.fail());
+    EXPECT_TRUE(s2.fail());
+    EXPECT_TRUE(s3.fail());
+
     EXPECT_DOUBLE_EQ(r.metric(), 100);
 }
 
