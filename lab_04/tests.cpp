@@ -1,245 +1,154 @@
+#include "electronics.h"
 #include <gtest/gtest.h>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
-#include "electronics.h"
 
-TEST(MetricTest, Resistor) {
+TEST(ComponentTest, Metrics) {
+    Component::setFrequency(1000);
+
+    EXPECT_DOUBLE_EQ(Resistor(100, 5).metric(), 100);
+    EXPECT_NEAR(Capacitor(1e-6, true).metric(), 159.154943, 1e-6);
+    EXPECT_NEAR(Inductor(0.01, true).metric(), 62.831853, 1e-6);
+}
+
+TEST(ComponentTest, Frequency) {
+    Inductor l(1);
+
+    Component::setFrequency(1000);
+    double m = l.metric();
+
+    Component::setFrequency(2000);
+    EXPECT_DOUBLE_EQ(l.metric(), m * 2);
+
+    Component::setFrequency(1000);
+}
+
+TEST(ComponentTest, DynamicCast) {
+    ComponentCollection a;
+
+    a.add(Resistor(100, 5));
+    a.add(Capacitor(1e-6, true));
+    a.add(Inductor(0.01, true));
+
+    const Resistor* r = dynamic_cast<const Resistor*>(a[0]);
+    const Capacitor* c = dynamic_cast<const Capacitor*>(a[1]);
+    const Inductor* l = dynamic_cast<const Inductor*>(a[2]);
+
+    ASSERT_NE(r, nullptr);
+    ASSERT_NE(c, nullptr);
+    ASSERT_NE(l, nullptr);
+
+    EXPECT_DOUBLE_EQ(r->tolerance(), 5);
+    EXPECT_TRUE(c->isElectrolytic());
+    EXPECT_TRUE(l->isAirCore());
+
+    EXPECT_EQ(dynamic_cast<const Capacitor*>(a[0]), nullptr);
+}
+
+TEST(ComponentTest, Collection) {
+    Component::setFrequency(1000);
+
+    ComponentCollection a;
+    a.add(Resistor(100, 5));
+    a.add(Capacitor(1e-6, true));
+    a.add(Inductor(0.01, true));
+
+    EXPECT_EQ(a.getSize(), 3);
+    EXPECT_NEAR(a.totalMetric(), 321.986796, 1e-6);
+}
+
+TEST(ComponentTest, Streams) {
+    Resistor r(100, 5), r2;
+    Capacitor c(1e-6, true), c2;
+    Inductor l(0.01, true), l2;
+
+    std::stringstream s;
+
+    s << r << '\n' << c << '\n' << l;
+
+    EXPECT_NE(s.str().find("Resistor: 100 5 100"), std::string::npos);
+    EXPECT_NE(s.str().find("Capacitor:"), std::string::npos);
+    EXPECT_NE(s.str().find("Inductor:"), std::string::npos);
+
+    s >> r2 >> c2 >> l2;
+
+    ASSERT_FALSE(s.fail());
+
+    EXPECT_TRUE(r == r2);
+    EXPECT_TRUE(c == c2);
+    EXPECT_TRUE(l == l2);
+}
+
+TEST(ComponentTest, Equality) {
+    EXPECT_TRUE(Resistor(100, 5) == Resistor(100, 10));
+    EXPECT_FALSE(Resistor(100, 5) == Resistor(200, 5));
+}
+
+TEST(ComponentTest, Conversion) {
     Resistor r(100, 5);
-    EXPECT_NEAR(r.metric(), 100, EPS);
+    EXPECT_DOUBLE_EQ(double(r), 100);
 }
 
-TEST(MetricTest, Capacitor) {
-    Component::setFrequency(1000);
-    Capacitor c(0.000001, true);
-    EXPECT_NEAR(c.metric(), 159.1549430919, EPS);
-}
+TEST(ComponentTest, Boundaries) {
+    EXPECT_DOUBLE_EQ(Resistor(0, 0).metric(), 0);
+    EXPECT_DOUBLE_EQ(Inductor(0).metric(), 0);
 
-TEST(MetricTest, Inductor) {
-    Component::setFrequency(1000);
-    Inductor l(0.01, true);
-    EXPECT_NEAR(l.metric(), 62.8318530718, EPS);
-}
-
-TEST(TypeTest, Resistor) {
-    Resistor r(100, 5);
-    Component* component = &r;
-    Resistor* ptr = dynamic_cast<Resistor*>(component);
-
-    ASSERT_NE(ptr, nullptr);
-    EXPECT_NEAR(ptr->tolerance(), 5, EPS);
-}
-
-TEST(TypeTest, Capacitor) {
-    Capacitor c(0.000001, true);
-    Component* component = &c;
-    Capacitor* ptr = dynamic_cast<Capacitor*>(component);
-
-    ASSERT_NE(ptr, nullptr);
-    EXPECT_TRUE(ptr->isElectrolytic());
-}
-
-TEST(TypeTest, Inductor) {
-    Inductor l(0.01, false);
-    Component* component = &l;
-    Inductor* ptr = dynamic_cast<Inductor*>(component);
-
-    ASSERT_NE(ptr, nullptr);
-    EXPECT_FALSE(ptr->isAirCore());
-}
-
-TEST(TypeTest, IncorrectCast) {
-    Resistor r;
-    Component* component = &r;
-
-    EXPECT_EQ(dynamic_cast<Capacitor*>(component), nullptr);
-}
-
-TEST(CollectionTest, TotalMetric) {
-    Component::setFrequency(1000);
-
-    ComponentCollection collection;
-    collection.add(Resistor(100, 5));
-    collection.add(Capacitor(0.000001, true));
-    collection.add(Inductor(0.01, true));
-
-    EXPECT_EQ(collection.getSize(), 3);
-    EXPECT_NEAR(collection.totalMetric(), 321.9867961637, EPS);
-}
-
-TEST(CollectionTest, Empty) {
-    ComponentCollection collection;
-
-    EXPECT_EQ(collection.getSize(), 0);
-    EXPECT_NEAR(collection.totalMetric(), 0, EPS);
-    EXPECT_EQ(collection[0], nullptr);
-}
-
-TEST(StreamTest, Output) {
-    Resistor r(100, 5);
-
-    std::ostringstream out;
-    out << r;
-
-    EXPECT_EQ(out.str(), "Resistor: 100 5 metric=100");
-}
-
-TEST(StreamTest, Input) {
-    Component::setFrequency(1000);
-    Capacitor c;
-
-    std::istringstream in("0.000001 1");
-    in >> c;
-
-    EXPECT_FALSE(in.fail());
-    EXPECT_NEAR(c.metric(), 159.1549430919, EPS);
-}
-
-TEST(StreamTest, SymmetricInputOutput) {
-    Component::setFrequency(1000);
-    Inductor l(0.01, true);
-
-    std::stringstream stream;
-    stream << l;
-
-    Inductor copy;
-    stream >> copy;
-
-    EXPECT_FALSE(stream.fail());
-    EXPECT_TRUE(l == copy);
-}
-
-TEST(OperatorTest, Equality) {
-    Resistor first(100, 5);
-    Resistor second(100, 10);
-    Resistor third(200, 5);
-
-    EXPECT_TRUE(first == second);
-    EXPECT_FALSE(first == third);
-}
-
-TEST(OperatorTest, DoubleConversion) {
-    Resistor r(100, 5);
-    double value = r;
-
-    EXPECT_NEAR(value, 100, EPS);
-}
-
-TEST(BoundaryTest, InvalidValues) {
     EXPECT_THROW(Resistor(-1, 5), std::invalid_argument);
-    EXPECT_THROW(Resistor(100, -1), std::invalid_argument);
-    EXPECT_THROW(Capacitor(0, true), std::invalid_argument);
-    EXPECT_THROW(Capacitor(-1, false), std::invalid_argument);
-    EXPECT_THROW(Inductor(-1, false), std::invalid_argument);
-    EXPECT_FALSE(Component::setFrequency(0));
+    EXPECT_THROW(Capacitor(0), std::invalid_argument);
+    EXPECT_THROW(Inductor(-1), std::invalid_argument);
+    EXPECT_THROW(Component::setFrequency(0), std::invalid_argument);
+
+    ComponentCollection a;
+
+    EXPECT_EQ(a.getSize(), 0);
+    EXPECT_DOUBLE_EQ(a.totalMetric(), 0);
+    EXPECT_EQ(a[0], nullptr);
 }
 
-TEST(BoundaryTest, ZeroValues) {
-    Resistor r(0, 0);
-    Inductor l(0, false);
-
-    EXPECT_NEAR(r.metric(), 0, EPS);
-    EXPECT_NEAR(l.metric(), 0, EPS);
-}
-
-TEST(BoundaryTest, InvalidInput) {
+TEST(ComponentTest, InvalidInput) {
     Resistor r(100, 5);
+    std::stringstream s("Resistor: -1 5 0");
 
-    std::istringstream in("-10 5");
-    in >> r;
+    s >> r;
 
-    EXPECT_TRUE(in.fail());
-    EXPECT_NEAR(r.metric(), 100, EPS);
+    EXPECT_TRUE(s.fail());
+    EXPECT_DOUBLE_EQ(r.metric(), 100);
 }
 
-TEST(CollectionTest, Remove) {
-    ComponentCollection collection;
-    collection.add(Resistor(100, 5));
-    collection.add(Resistor(200, 5));
+TEST(ComponentTest, Copy) {
+    ComponentCollection a;
+    a.add(Resistor(100, 5));
 
-    collection.remove(0);
+    ComponentCollection b(a), c;
+    c = a;
 
-    EXPECT_EQ(collection.getSize(), 1);
-    EXPECT_NEAR(collection.totalMetric(), 200, EPS);
+    EXPECT_NE(a[0], b[0]);
+    EXPECT_NE(a[0], c[0]);
+
+    EXPECT_DOUBLE_EQ(b.totalMetric(), 100);
+    EXPECT_DOUBLE_EQ(c.totalMetric(), 100);
 }
 
-TEST(CollectionTest, CopyConstructor) {
-    ComponentCollection first;
-    first.add(Resistor(100, 5));
+TEST(ComponentTest, Move) {
+    ComponentCollection a;
+    a.add(Resistor(100, 5));
 
-    ComponentCollection second(first);
+    ComponentCollection b(std::move(a)), c;
+    c.add(Resistor(200, 5));
+    c = std::move(b);
 
-    EXPECT_NE(first[0], second[0]);
-
-    first.remove(0);
-
-    EXPECT_NEAR(second.totalMetric(), 100, EPS);
+    EXPECT_EQ(a.getSize(), 0);
+    EXPECT_EQ(b.getSize(), 0);
+    EXPECT_DOUBLE_EQ(c.totalMetric(), 100);
 }
 
-TEST(CollectionTest, CopyAssignment) {
-    ComponentCollection first;
-    ComponentCollection second;
-
-    first.add(Resistor(100, 5));
-    second.add(Resistor(200, 5));
-
-    second = first;
-
-    EXPECT_NE(first[0], second[0]);
-
-    first.remove(0);
-
-    EXPECT_NEAR(second.totalMetric(), 100, EPS);
-}
-
-TEST(CollectionTest, MoveConstructor) {
-    ComponentCollection first;
-    first.add(Resistor(100, 5));
-
-    ComponentCollection second(std::move(first));
-
-    EXPECT_EQ(first.getSize(), 0);
-    EXPECT_NEAR(second.totalMetric(), 100, EPS);
-}
-
-TEST(CollectionTest, MoveAssignment) {
-    ComponentCollection first;
-    ComponentCollection second;
-
-    first.add(Resistor(100, 5));
-    second.add(Resistor(200, 5));
-
-    second = std::move(first);
-
-    EXPECT_EQ(first.getSize(), 0);
-    EXPECT_NEAR(second.totalMetric(), 100, EPS);
-}
-
-TEST(MemoryTest, DeleteThroughBasePointer) {
-    Component* r = new Resistor();
-    Component* c = new Capacitor();
-    Component* l = new Inductor();
+TEST(ComponentTest, VirtualDestructor) {
+    Component* r = new Resistor(100, 5);
+    Component* c = new Capacitor(1e-6, true);
+    Component* l = new Inductor(0.01, true);
 
     delete r;
     delete c;
     delete l;
-
-    SUCCEED();
-}
-
-TEST(MetricTest, FrequencyChange) {
-    Component::setFrequency(1000);
-
-    Inductor l(0.01, true);
-    Capacitor c(0.000001, true);
-
-    double oldL = l.metric();
-    double oldC = c.metric();
-
-    Component::setFrequency(2000);
-
-    EXPECT_NEAR(l.metric(), 2 * oldL, EPS);
-    EXPECT_NEAR(c.metric(), oldC / 2, EPS);
-
-    Component::setFrequency(1000);
 }

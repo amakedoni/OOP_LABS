@@ -3,238 +3,213 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
-#include <utility>
-
-// Общие функции чтения и проверки
-
-static bool validValue(double value) {
-    return std::isfinite(value) && value >= 0;
-}
-
-static bool readName(std::istream& in, const std::string& expected) {
-    in >> std::ws;
-    if (in.peek() != expected[0]) return false;
-
-    std::string name;
-    in >> name;
-    if (name != expected) in.setstate(std::ios::failbit);
-    return true;
-}
-
-static bool readMetric(std::istream& in, bool full) {
-    if (full) {
-        std::string label;
-        double value;
-        std::getline(in >> std::ws, label, '=');
-        if (label != "metric") in.setstate(std::ios::failbit);
-        in >> value;
-    }
-    return !in.fail();
-}
-
 
 // Component
 
 double Component::omega = 2 * std::numbers::pi * 1000;
 
-bool Component::setFrequency(double frequency) {
-    double value = 2 * std::numbers::pi * frequency;
-    if (!std::isfinite(value) || value <= 0) return false;
-    omega = value;
-    return true;
+void Component::setFrequency(double f) {
+    double w = 2 * std::numbers::pi * f;
+    if (!std::isfinite(w) || w <= 0)
+        throw std::invalid_argument("Некорректная частота");
+    omega = w;
 }
-
-Component::~Component() = default;
 
 Component::operator double() const { return metric(); }
 
 bool Component::operator==(const Component& other) const {
-    return std::abs(metric() - other.metric()) < EPS;
+    return std::abs(metric() - other.metric()) < 1e-6;
 }
 
-std::ostream& operator<<(std::ostream& out, const Component& component) {
-    component.print(out);
+std::ostream& operator<<(std::ostream& out, const Component& c) {
+    c.print(out);
     return out;
 }
 
-std::istream& operator>>(std::istream& in, Component& component) {
-    component.read(in);
+std::istream& operator>>(std::istream& in, Component& c) {
+    c.read(in);
     return in;
 }
 
-
 // Resistor
 
-Resistor::Resistor() : R(0), tol(0) {}
-
 Resistor::Resistor(double R, double tol) : R(R), tol(tol) {
-    if (!validValue(R) || !validValue(tol))
-        throw std::invalid_argument("Некорректные данные резистора");
+    if (!std::isfinite(R) || !std::isfinite(tol) || R < 0 || tol < 0)
+        throw std::invalid_argument("Некорректный резистор");
 }
 
 double Resistor::metric() const { return R; }
+
 double Resistor::tolerance() const { return tol; }
+
 Component* Resistor::clone() const { return new Resistor(*this); }
 
 void Resistor::print(std::ostream& out) const {
-    out << "Resistor: " << R << ' ' << tol << " metric=" << metric();
+    out << "Resistor: " << R << ' ' << tol << ' ' << metric();
 }
 
 void Resistor::read(std::istream& in) {
-    Resistor temp;
-    bool full = readName(in, "Resistor:");
+    std::string name;
+    double r, t, m;
 
-    if (in >> temp.R >> temp.tol && readMetric(in, full)
-        && validValue(temp.R) && validValue(temp.tol)) {
-        *this = temp;
+    if (in >> name >> r >> t >> m && name == "Resistor:"
+        && std::isfinite(r) && std::isfinite(t) && r >= 0 && t >= 0) {
+        R = r;
+        tol = t;
     } else {
         in.setstate(std::ios::failbit);
     }
 }
-
 
 // Capacitor
 
-Capacitor::Capacitor() : C(1), polar(false) {}
-
 Capacitor::Capacitor(double C, bool polar) : C(C), polar(polar) {
-    if (!validValue(C) || C == 0)
-        throw std::invalid_argument("Ёмкость должна быть положительной");
+    if (!std::isfinite(C) || C <= 0)
+        throw std::invalid_argument("Некорректная ёмкость");
 }
 
 double Capacitor::metric() const { return 1 / (omega * C); }
+
 bool Capacitor::isElectrolytic() const { return polar; }
+
 Component* Capacitor::clone() const { return new Capacitor(*this); }
 
 void Capacitor::print(std::ostream& out) const {
-    out << "Capacitor: " << C << ' ' << int(polar)
-        << " metric=" << metric();
+    out << "Capacitor: " << C << ' ' << int(polar) << ' ' << metric();
 }
 
 void Capacitor::read(std::istream& in) {
-    Capacitor temp;
-    int flag;
-    bool full = readName(in, "Capacitor:");
+    std::string name;
+    double c, m;
+    int p;
 
-    if (in >> temp.C >> flag && readMetric(in, full)
-        && validValue(temp.C) && temp.C > 0) {
-        temp.polar = (flag != 0);
-        *this = temp;
+    if (in >> name >> c >> p >> m && name == "Capacitor:"
+        && std::isfinite(c) && c > 0) {
+        C = c;
+        polar = (p != 0);
     } else {
         in.setstate(std::ios::failbit);
     }
 }
 
-
 // Inductor
 
-Inductor::Inductor() : L(0), air_core(false) {}
-
 Inductor::Inductor(double L, bool air_core) : L(L), air_core(air_core) {
-    if (!validValue(L))
+    if (!std::isfinite(L) || L < 0)
         throw std::invalid_argument("Некорректная индуктивность");
 }
 
 double Inductor::metric() const { return omega * L; }
+
 bool Inductor::isAirCore() const { return air_core; }
+
 Component* Inductor::clone() const { return new Inductor(*this); }
 
 void Inductor::print(std::ostream& out) const {
-    out << "Inductor: " << L << ' ' << int(air_core)
-        << " metric=" << metric();
+    out << "Inductor: " << L << ' ' << int(air_core) << ' ' << metric();
 }
 
 void Inductor::read(std::istream& in) {
-    Inductor temp;
-    int flag;
-    bool full = readName(in, "Inductor:");
+    std::string name;
+    double l, m;
+    int a;
 
-    if (in >> temp.L >> flag && readMetric(in, full)
-        && validValue(temp.L)) {
-        temp.air_core = (flag != 0);
-        *this = temp;
+    if (in >> name >> l >> a >> m && name == "Inductor:"
+        && std::isfinite(l) && l >= 0) {
+        L = l;
+        air_core = (a != 0);
     } else {
         in.setstate(std::ios::failbit);
     }
 }
 
-
 // ComponentCollection
 
-ComponentCollection::ComponentCollection() = default;
+void ComponentCollection::clear() {
+    for (int i = 0; i < size; i++)
+        delete components[i];
+
+    delete[] components;
+    components = nullptr;
+    size = 0;
+}
 
 ComponentCollection::~ComponentCollection() {
-    for (int i = 0; i < size; i++) delete components[i];
-    delete[] components;
+    clear();
 }
 
-void ComponentCollection::swap(ComponentCollection& other) noexcept {
-    std::swap(components, other.components);
-    std::swap(size, other.size);
-    std::swap(capacity, other.capacity);
-}
-
-ComponentCollection::ComponentCollection(const ComponentCollection& other)
-    : ComponentCollection() {
-    for (int i = 0; i < other.size; i++) add(*other.components[i]);
+ComponentCollection::ComponentCollection(const ComponentCollection& other) {
+    try {
+        for (int i = 0; i < other.size; i++)
+            add(*other.components[i]);
+    } catch (...) {
+        clear();
+        throw;
+    }
 }
 
 ComponentCollection& ComponentCollection::operator=(const ComponentCollection& other) {
     if (this != &other) {
-        ComponentCollection copy(other);
-        swap(copy);
+        clear();
+
+        for (int i = 0; i < other.size; i++)
+            add(*other.components[i]);
     }
     return *this;
 }
 
-ComponentCollection::ComponentCollection(ComponentCollection&& other) noexcept
-    : ComponentCollection() {
-    swap(other);
+ComponentCollection::ComponentCollection(ComponentCollection&& other) noexcept {
+    components = other.components;
+    size = other.size;
+
+    other.components = nullptr;
+    other.size = 0;
 }
 
 ComponentCollection& ComponentCollection::operator=(ComponentCollection&& other) noexcept {
-    ComponentCollection moved(std::move(other));
-    swap(moved);
+    if (this != &other) {
+        clear();
+
+        components = other.components;
+        size = other.size;
+
+        other.components = nullptr;
+        other.size = 0;
+    }
     return *this;
 }
 
-void ComponentCollection::add(const Component& component) {
-    if (size == capacity) {
-        int newCapacity = capacity * 2 + 1;
-        Component** newComponents = new Component*[newCapacity];
+void ComponentCollection::add(const Component& c) {
+    Component** arr = new Component*[size + 1];
 
-        for (int i = 0; i < size; i++) newComponents[i] = components[i];
+    for (int i = 0; i < size; i++)
+        arr[i] = components[i];
 
-        delete[] components;
-        components = newComponents;
-        capacity = newCapacity;
+    try {
+        arr[size] = c.clone();
+    } catch (...) {
+        delete[] arr;
+        throw;
     }
 
-    components[size] = component.clone();
+    delete[] components;
+    components = arr;
     size++;
-}
-
-void ComponentCollection::remove(int index) {
-    if (index < 0 || index >= size) return;
-
-    delete components[index];
-
-    for (int i = index; i < size - 1; i++)
-        components[i] = components[i + 1];
-
-    size--;
-    components[size] = nullptr;
 }
 
 int ComponentCollection::getSize() const { return size; }
 
-const Component* ComponentCollection::operator[](int index) const {
-    if (index < 0 || index >= size) return nullptr;
-    return components[index];
+const Component* ComponentCollection::operator[](int i) const {
+    if (i < 0 || i >= size)
+        return nullptr;
+    return components[i];
 }
 
 double ComponentCollection::totalMetric() const {
-    double total = 0;
-    for (int i = 0; i < size; i++) total += components[i]->metric();
-    return total;
+    double sum = 0;
+
+    for (int i = 0; i < size; i++)
+        sum += components[i]->metric();
+
+    return sum;
 }

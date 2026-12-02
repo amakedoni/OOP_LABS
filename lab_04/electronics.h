@@ -1,18 +1,14 @@
-#ifndef ELECTRONICS_H
-#define ELECTRONICS_H
-
+#pragma once
 #include <iostream>
-
-const double EPS = 1e-6;
 
 class Component {
 protected:
     static double omega;
 
 public:
-    static bool setFrequency(double frequency);
+    static void setFrequency(double f);
+    virtual ~Component() = default;
 
-    virtual ~Component();
     virtual double metric() const = 0;
     virtual void print(std::ostream& out) const = 0;
     virtual void read(std::istream& in) = 0;
@@ -22,18 +18,14 @@ public:
     bool operator==(const Component& other) const;
 };
 
-std::ostream& operator<<(std::ostream& out, const Component& component);
-std::istream& operator>>(std::istream& in, Component& component);
-
+std::ostream& operator<<(std::ostream& out, const Component& c);
+std::istream& operator>>(std::istream& in, Component& c);
 
 class Resistor : public Component {
-private:
     double R, tol;
 
 public:
-    Resistor();
-    Resistor(double R, double tol);
-
+    Resistor(double R = 0, double tol = 0);
     double metric() const override;
     void print(std::ostream& out) const override;
     void read(std::istream& in) override;
@@ -41,16 +33,12 @@ public:
     double tolerance() const;
 };
 
-
 class Capacitor : public Component {
-private:
     double C;
     bool polar;
 
 public:
-    Capacitor();
-    Capacitor(double C, bool polar);
-
+    Capacitor(double C = 1, bool polar = false);
     double metric() const override;
     void print(std::ostream& out) const override;
     void read(std::istream& in) override;
@@ -58,16 +46,12 @@ public:
     bool isElectrolytic() const;
 };
 
-
 class Inductor : public Component {
-private:
     double L;
     bool air_core;
 
 public:
-    Inductor();
-    Inductor(double L, bool air_core);
-
+    Inductor(double L = 0, bool air_core = false);
     double metric() const override;
     void print(std::ostream& out) const override;
     void read(std::istream& in) override;
@@ -75,30 +59,23 @@ public:
     bool isAirCore() const;
 };
 
-
 class ComponentCollection {
-private:
     Component** components = nullptr;
     int size = 0;
-    int capacity = 0;
 
-    void swap(ComponentCollection& other) noexcept;
+    void clear();
 
 public:
-    ComponentCollection();
+    ComponentCollection() = default;
     ~ComponentCollection();
 
     ComponentCollection(const ComponentCollection& other);
     ComponentCollection& operator=(const ComponentCollection& other);
-
     ComponentCollection(ComponentCollection&& other) noexcept;
     ComponentCollection& operator=(ComponentCollection&& other) noexcept;
 
-    void add(const Component& component);
-    void remove(int index);
+    void add(const Component& c);
     int getSize() const;
-    const Component* operator[](int index) const;
+    const Component* operator[](int i) const;
     double totalMetric() const;
 };
-
-#endif

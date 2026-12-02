@@ -1,52 +1,55 @@
 #include "electronics.h"
+#include <stdexcept>
 
 int main() {
-    double frequency;
-    Resistor resistor;
-    Capacitor capacitor;
-    Inductor inductor;
+    double f;
+    Resistor r;
+    Capacitor c;
+    Inductor l;
 
-    std::cout << "Введите частоту (Гц):\n";
+    std::cout << "Введите частоту:\n";
+    if (!(std::cin >> f))
+        return 1;
 
-    if (!(std::cin >> frequency) || !Component::setFrequency(frequency)) {
-        std::cout << "Некорректная частота\n";
+    try {
+        Component::setFrequency(f);
+    } catch (const std::invalid_argument& e) {
+        std::cout << e.what() << '\n';
         return 1;
     }
 
-    std::cout << "Введите по порядку:\n"
-              << "Сопротивление (Ом) и допуск (%):\n"
-              << "Ёмкость (Ф) и полярность (0/1):\n"
-              << "Индуктивность (Гн) и воздушный сердечник (0/1):\n";
+    std::cout << "Введите компоненты:\n"
+              << "Resistor: R tol metric\n"
+              << "Capacitor: C polar metric\n"
+              << "Inductor: L air_core metric\n";
 
-    if (!(std::cin >> resistor >> capacitor >> inductor)) {
+    if (!(std::cin >> r >> c >> l)) {
         std::cout << "Ошибка ввода\n";
         return 1;
     }
 
     ComponentCollection collection;
-    collection.add(resistor);
-    collection.add(capacitor);
-    collection.add(inductor);
 
-    std::cout << "\nКомпоненты:\n";
+    collection.add(r);
+    collection.add(c);
+    collection.add(l);
 
     for (int i = 0; i < collection.getSize(); i++) {
-        const Component* component = collection[i];
-        std::cout << *component << '\n';
+        const Component* p = collection[i];
 
-        const Resistor* r = dynamic_cast<const Resistor*>(component);
-        const Capacitor* c = dynamic_cast<const Capacitor*>(component);
-        const Inductor* l = dynamic_cast<const Inductor*>(component);
+        std::cout << *p << '\n';
 
-        if (r) std::cout << "Допуск (%): " << r->tolerance() << '\n';
-        if (c) std::cout << "Электролитический (0/1): " << c->isElectrolytic() << '\n';
-        if (l) std::cout << "Воздушный сердечник (0/1): " << l->isAirCore() << '\n';
+        if (const Resistor* r = dynamic_cast<const Resistor*>(p))
+            std::cout << "Допуск: " << r->tolerance() << '\n';
+
+        if (const Capacitor* c = dynamic_cast<const Capacitor*>(p))
+            std::cout << "Электролитический: " << c->isElectrolytic() << '\n';
+
+        if (const Inductor* l = dynamic_cast<const Inductor*>(p))
+            std::cout << "Воздушный сердечник: " << l->isAirCore() << '\n';
     }
 
-    std::cout << "Суммарная метрика: " << collection.totalMetric() << '\n';
-    std::cout << "Метрика резистора через double: " << double(resistor) << '\n';
-    std::cout << "Равенство метрик (0/1): " << (resistor == capacitor) << '\n';
-
-    collection.remove(0);
-    std::cout << "Количество после удаления: " << collection.getSize() << '\n';
+    std::cout << "Сумма метрик: " << collection.totalMetric() << '\n';
+    std::cout << "Приведение к double: " << double(r) << '\n';
+    std::cout << "Равенство метрик: " << (r == c) << '\n';
 }
