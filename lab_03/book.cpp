@@ -1,50 +1,68 @@
-#include "book.h"
-
+#include "Book.h"
 #include <cstring>
 #include <utility>
 
-Book::Book(const char* title, int year) : year_(year) {
-    if (title == nullptr) title = "";
-    title_ = new char[std::strlen(title) + 1];
-    std::strcpy(title_, title);
+using namespace std;
+
+Book::Book() {
+    title = nullptr;
+    year = 0;
 }
 
-Book::Book(const Book& other) : Book(other.title(), other.year_) {}
+Book::Book(const char* name, int bookYear) {
+    title = new char[strlen(name) + 1];
+    strcpy(title, name);
+    year = bookYear;
+}
+
+Book::Book(const Book& other) {
+    title = new char[strlen(other.getTitle()) + 1];
+    strcpy(title, other.getTitle());
+    year = other.year;
+}
 
 Book::Book(Book&& other) noexcept {
-    swap(other);
+    title = other.title;
+    year = other.year;
+    other.title = nullptr;
+    other.year = 0;
+}
+
+Book::~Book() {
+    delete[] title;
 }
 
 Book& Book::operator=(const Book& other) {
-    if (this == &other) return *this;
-    Book copy(other);
-    swap(copy);
+    Book temp(other);
+    swap(title, temp.title);
+    swap(year, temp.year);
     return *this;
 }
 
 Book& Book::operator=(Book&& other) noexcept {
-    if (this == &other) return *this;
-    Book moved(std::move(other));
-    swap(moved);
+    if (this != &other) {
+        delete[] title;
+        title = other.title;
+        year = other.year;
+        other.title = nullptr;
+        other.year = 0;
+    }
     return *this;
 }
 
-Book::~Book() { delete[] title_; }
-
-void Book::swap(Book& other) noexcept {
-    std::swap(title_, other.title_);
-    std::swap(year_, other.year_);
+const char* Book::getTitle() const {
+    if (title == nullptr) return "";
+    return title;
 }
 
 bool Book::operator==(const Book& other) const {
-    return std::strcmp(title(), other.title()) == 0 && year_ == other.year_;
+    return strcmp(getTitle(), other.getTitle()) == 0;
 }
 
 bool Book::operator<(const Book& other) const {
-    const int order = std::strcmp(title(), other.title());
-    return order < 0 || (order == 0 && year_ < other.year_);
+    return strcmp(getTitle(), other.getTitle()) < 0;
 }
 
-std::ostream& operator<<(std::ostream& out, const Book& book) {
-    return out << "(\"" << book.title() << "\", " << book.year_ << ')';
+ostream& operator<<(ostream& out, const Book& book) {
+    return out << book.getTitle() << " (" << book.year << ")";
 }

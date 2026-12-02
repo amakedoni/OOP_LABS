@@ -1,25 +1,24 @@
 #pragma once
-
 #include <iostream>
 
 class Book {
+private:
+    char* title;
+    int year;
+
 public:
-    Book() = default;
-    Book(const char* title, int year);
+    Book();
+    Book(const char* name, int bookYear);
     Book(const Book& other);
     Book(Book&& other) noexcept;
-    Book& operator=(const Book& other);
-    Book& operator=(Book&& other) noexcept;
     ~Book();
 
-    const char* title() const { return title_ == nullptr ? "" : title_; }
+    Book& operator=(const Book& other);
+    Book& operator=(Book&& other) noexcept;
 
+    const char* getTitle() const;
     bool operator==(const Book& other) const;
     bool operator<(const Book& other) const;
-    friend std::ostream& operator<<(std::ostream& out, const Book& book);
 
-private:
-    void swap(Book& other) noexcept;
-    char* title_ = nullptr;
-    int year_ = 0;
+    friend std::ostream& operator<<(std::ostream& out, const Book& book);
 };
