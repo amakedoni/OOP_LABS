@@ -180,8 +180,7 @@ int Tree::nodeHeight(const Node* node) const {
 
 int Tree::height() const { return nodeHeight(root.get()); }
 
-void Tree::walk(const Node* node, const Criterion& criterion,
-                Selection& result, bool reverse) const {
+void Tree::walk(const Node* node, const Criterion& criterion, Selection& result, bool reverse) const {
     if (!node) return;
     const Node* first = reverse ? node->right.get() : node->left.get();
     const Node* second = reverse ? node->left.get() : node->right.get();
