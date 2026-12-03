@@ -6,7 +6,7 @@ protected:
     static double omega;
 
 public:
-    static void setFrequency(double f);
+    static bool setFrequency(double f);
     virtual ~Component() = default;
 
     virtual double metric() const = 0;

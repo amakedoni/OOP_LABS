@@ -10,7 +10,7 @@ void checkTimes(const Selection& result, std::initializer_list<int> times) {
     for (int time : times) {
         auto flight = result[i].lock();
         ASSERT_TRUE(flight);
-        EXPECT_EQ(flight->getTime(), time);
+        EXPECT_EQ(flight->time, time);
         i++;
     }
 }
@@ -28,7 +28,9 @@ TEST(TreeTest, Find) {
     tree.insert(Flight(600, "SU1", "Москва", 5000));
     auto flight = tree.find(Flight(600)).lock();
     ASSERT_TRUE(flight);
-    EXPECT_EQ(flight->getCity(), "Москва");
+    EXPECT_EQ(flight->city, "Москва");
+    EXPECT_EQ(flight->number, "SU1");
+    EXPECT_EQ(flight->price, 5000);
     EXPECT_TRUE(tree.find(Flight(700)).expired());
 }
 
