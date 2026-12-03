@@ -1,5 +1,6 @@
 #include "electronics.h"
 #include <gtest/gtest.h>
+#include <limits>
 #include <sstream>
 #include <utility>
 
@@ -166,4 +167,116 @@ TEST(ComponentTest, VirtualDestructor) {
     delete r;
     delete c;
     delete l;
+}
+
+TEST(ComponentTest, CapacitiveReactanceHalvesWhenFrequencyDoubles) {
+    ASSERT_TRUE(Component::setFrequency(1000));
+    const Capacitor capacitor(1e-6);
+    const double originalMetric = capacitor.metric();
+
+    EXPECT_TRUE(Component::setFrequency(2000));
+    EXPECT_DOUBLE_EQ(capacitor.metric(), originalMetric / 2);
+
+    Component::setFrequency(1000);
+}
+
+TEST(ComponentTest, RejectsNonFiniteFrequencyWithoutChangingMetric) {
+    ASSERT_TRUE(Component::setFrequency(1000));
+    const Inductor inductor(0.01);
+    const double originalMetric = inductor.metric();
+    using Limits = std::numeric_limits<double>;
+
+    for (double frequency : {Limits::quiet_NaN(), Limits::infinity(), Limits::max()}) {
+        EXPECT_FALSE(Component::setFrequency(frequency));
+        EXPECT_DOUBLE_EQ(inductor.metric(), originalMetric);
+    }
+}
+
+TEST(ComponentTest, ConstructorsReplaceNonFiniteValues) {
+    using Limits = std::numeric_limits<double>;
+    const Resistor resistor(Limits::infinity(), Limits::quiet_NaN());
+    const Capacitor capacitor(Limits::quiet_NaN(), true);
+    const Inductor inductor(Limits::infinity(), true);
+
+    EXPECT_DOUBLE_EQ(resistor.metric(), 0);
+    EXPECT_DOUBLE_EQ(resistor.tolerance(), 0);
+    EXPECT_DOUBLE_EQ(capacitor.metric(), Capacitor().metric());
+    EXPECT_TRUE(capacitor.isElectrolytic());
+    EXPECT_DOUBLE_EQ(inductor.metric(), 0);
+    EXPECT_TRUE(inductor.isAirCore());
+}
+
+TEST(ComponentTest, IncompleteInputLeavesResistorUnchanged) {
+    Resistor resistor(100, 5);
+    std::istringstream input("200");
+
+    input >> resistor;
+
+    EXPECT_TRUE(input.fail());
+    EXPECT_DOUBLE_EQ(resistor.metric(), 100);
+    EXPECT_DOUBLE_EQ(resistor.tolerance(), 5);
+}
+
+TEST(ComponentTest, InvalidFlagsLeaveComponentsUnchanged) {
+    ASSERT_TRUE(Component::setFrequency(1000));
+    Capacitor capacitor(1e-6, true);
+    Inductor inductor(0.01, true);
+    const double capacitorMetric = capacitor.metric();
+    const double inductorMetric = inductor.metric();
+    std::istringstream capacitorInput("2e-6 2");
+    std::istringstream inductorInput("0.02 -1");
+
+    capacitorInput >> capacitor;
+    inductorInput >> inductor;
+
+    EXPECT_TRUE(capacitorInput.fail());
+    EXPECT_TRUE(inductorInput.fail());
+    EXPECT_DOUBLE_EQ(capacitor.metric(), capacitorMetric);
+    EXPECT_DOUBLE_EQ(inductor.metric(), inductorMetric);
+    EXPECT_TRUE(capacitor.isElectrolytic());
+    EXPECT_TRUE(inductor.isAirCore());
+}
+
+TEST(ComponentCollectionTest, InvalidIndicesInNonEmptyCollection) {
+    ComponentCollection components;
+    components.add(Resistor(100, 5));
+
+    ASSERT_EQ(components.getSize(), 1);
+    EXPECT_EQ(components[-1], nullptr);
+    EXPECT_EQ(components[components.getSize()], nullptr);
+}
+
+TEST(ComponentCollectionTest, AddStoresAnIndependentCopy) {
+    Resistor original(100, 5);
+    ComponentCollection components;
+    components.add(original);
+
+    std::istringstream input("200 10");
+    input >> original;
+    ASSERT_FALSE(input.fail());
+
+    const auto* stored = dynamic_cast<const Resistor*>(components[0]);
+    ASSERT_NE(stored, nullptr);
+    EXPECT_DOUBLE_EQ(stored->metric(), 100);
+    EXPECT_DOUBLE_EQ(stored->tolerance(), 5);
+}
+
+TEST(ComponentCollectionTest, CopyAssignmentReplacesItemsAndKeepsTypes) {
+    ComponentCollection source;
+    source.add(Capacitor(1e-6, true));
+    source.add(Inductor(0.01, true));
+    ComponentCollection destination;
+    destination.add(Resistor(100, 5));
+
+    destination = source;
+
+    ASSERT_EQ(destination.getSize(), 2);
+    const auto* capacitor = dynamic_cast<const Capacitor*>(destination[0]);
+    const auto* inductor = dynamic_cast<const Inductor*>(destination[1]);
+    ASSERT_NE(capacitor, nullptr);
+    ASSERT_NE(inductor, nullptr);
+    EXPECT_NE(destination[0], source[0]);
+    EXPECT_NE(destination[1], source[1]);
+    EXPECT_TRUE(capacitor->isElectrolytic());
+    EXPECT_TRUE(inductor->isAirCore());
 }

@@ -1,6 +1,7 @@
 #include "flight.h"
 #include <gtest/gtest.h>
 #include <initializer_list>
+#include <stdexcept>
 #include <utility>
 
 // Проверяем размер, существование записей и порядок ключей.
@@ -174,4 +175,82 @@ TEST(FlightTest, Count) {
         EXPECT_EQ(Flight::getCount(), 2);
     }
     EXPECT_EQ(Flight::getCount(), 0);
+}
+
+TEST(FlightTest, AcceptsBoundaryTimesAndComparesOnlyTime) {
+    const Flight first(0);
+    const Flight last(1439, "SU1", "Москва", 0);
+
+    EXPECT_EQ(first.time, 0);
+    EXPECT_EQ(last.time, 1439);
+    EXPECT_EQ(last.price, 0);
+    EXPECT_LT(first, last);
+    EXPECT_FALSE(last < first);
+    EXPECT_EQ(last, Flight(1439, "SU2", "Казань", 5000));
+}
+
+TEST(FlightTest, RejectsInvalidTimeOrPrice) {
+    const int initialCount = Flight::getCount();
+
+    EXPECT_THROW(Flight(-1), std::invalid_argument);
+    EXPECT_THROW(Flight(1440), std::invalid_argument);
+    EXPECT_THROW(Flight(600, "SU1", "Москва", -1), std::invalid_argument);
+    EXPECT_EQ(Flight::getCount(), initialCount);
+}
+
+TEST(TreeTest, RemoveRootWithRightChild) {
+    Tree tree;
+    for (int time : {600, 800, 700, 900}) tree.insert(Flight(time));
+    const auto oldRoot = tree.find(Flight(600));
+
+    ASSERT_TRUE(tree.remove(Flight(600)));
+
+    EXPECT_TRUE(oldRoot.expired());
+    EXPECT_EQ(tree.size(), 3u);
+    EXPECT_EQ(tree.height(), 2);
+    checkTimes(tree.select(AllCriterion()), {700, 800, 900});
+}
+
+TEST(TreeTest, MoveAssignmentReplacesExistingTree) {
+    Tree source, destination;
+    ASSERT_TRUE(source.insert(Flight(600)));
+    ASSERT_TRUE(destination.insert(Flight(400)));
+    const auto transferred = source.find(Flight(600));
+    const auto replaced = destination.find(Flight(400));
+
+    destination = std::move(source);
+
+    EXPECT_TRUE(replaced.expired());
+    ASSERT_FALSE(transferred.expired());
+    EXPECT_EQ(destination.find(Flight(600)).lock(), transferred.lock());
+    EXPECT_EQ(source.size(), 0u);
+    EXPECT_TRUE(source.insert(Flight(800)));
+    checkTimes(source.select(AllCriterion()), {800});
+    checkTimes(destination.select(AllCriterion()), {600});
+}
+
+TEST(SelectionTest, ThrowsOnOutOfRangeIndex) {
+    Tree tree;
+    const Selection empty = tree.select(AllCriterion());
+    EXPECT_THROW(empty[0], std::out_of_range);
+
+    ASSERT_TRUE(tree.insert(Flight(600)));
+    const Selection result = tree.select(AllCriterion());
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_THROW(result[1], std::out_of_range);
+}
+
+TEST(SelectionTest, LinksExpireWhenTreeIsDestroyed) {
+    Selection result;
+    {
+        Tree tree;
+        ASSERT_TRUE(tree.insert(Flight(600)));
+        ASSERT_TRUE(tree.insert(Flight(800)));
+        result = tree.select(AllCriterion());
+        checkTimes(result, {600, 800});
+    }
+
+    ASSERT_EQ(result.size(), 2u);
+    EXPECT_TRUE(result[0].expired());
+    EXPECT_TRUE(result[1].expired());
 }
